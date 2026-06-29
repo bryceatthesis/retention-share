@@ -1,0 +1,329 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Two-Channel Lifecycle — Email + SMS</title>
+<style>
+  :root{
+    --ink:#0f172a; --muted:#64748b; --faint:#94a3b8; --line:#e6e9ef;
+    --bg:#f4f6fb; --panel:#ffffff;
+    --email:#4f46e5; --email-soft:#eef2ff; --email-line:#c7d2fe;
+    --sms:#0d9488; --sms-soft:#ecfeff; --sms-line:#99f6e4;
+    --data:#b45309; --data-soft:#fffbeb; --data-line:#fde68a;
+    --shadow:0 1px 2px rgba(15,23,42,.06), 0 8px 24px rgba(15,23,42,.06);
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    color:var(--ink); background:var(--bg); line-height:1.45;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:1120px; margin:0 auto; padding:40px 28px 72px}
+
+  header.top{margin-bottom:22px}
+  .eyebrow{font-size:12px; font-weight:700; letter-spacing:.14em; text-transform:uppercase; color:var(--email)}
+  h1{font-size:30px; line-height:1.15; margin:6px 0 8px; letter-spacing:-.02em}
+  .lede{font-size:16px; color:var(--muted); max-width:760px; margin:0}
+  .note{font-size:12.5px; color:var(--faint); font-style:italic; margin-top:10px}
+
+  .bar{display:flex; flex-wrap:wrap; align-items:center; gap:10px 16px; margin:22px 0 8px; padding:14px 16px;
+       background:var(--panel); border:1px solid var(--line); border-radius:14px; box-shadow:var(--shadow)}
+  .bar .label{font-size:12px; font-weight:700; text-transform:uppercase; letter-spacing:.08em; color:var(--muted); margin-right:2px}
+  .legend{display:flex; flex-wrap:wrap; gap:8px}
+  .chip{display:inline-flex; align-items:center; gap:6px; font-size:12px; font-weight:600; padding:4px 10px; border-radius:999px; white-space:nowrap; border:1px solid transparent}
+  .chip .dot{width:8px;height:8px;border-radius:50%}
+  .op-os{background:#fef3c7;color:#92400e} .op-os .dot{background:#d97706}
+  .op-claude{background:#ede9fe;color:#5b21b6} .op-claude .dot{background:#7c3aed}
+  .op-theo{background:#e0f2fe;color:#075985} .op-theo .dot{background:#0284c7}
+  .op-plus{background:#ccfbf1;color:#115e59} .op-plus .dot{background:#0d9488}
+  .op-ai{background:#dcfce7;color:#166534} .op-ai .dot{background:#16a34a}
+  .toggle{margin-left:auto; display:inline-flex; align-items:center; gap:8px; cursor:pointer; user-select:none;
+          font-size:13px; font-weight:600; color:var(--ink); background:#fff; border:1px solid var(--line);
+          border-radius:999px; padding:7px 14px; box-shadow:var(--shadow)}
+  .toggle:hover{border-color:var(--email-line)}
+  .toggle .sw{width:34px;height:18px;border-radius:999px;background:#cbd5e1;position:relative;transition:background .2s}
+  .toggle .sw::after{content:'';position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:#fff;transition:left .2s}
+  body.ops .toggle .sw{background:var(--email)} body.ops .toggle .sw::after{left:18px}
+
+  .shared{display:flex; flex-direction:column; align-items:center; margin-top:18px}
+  .node{position:relative; background:var(--panel); border:1px solid var(--line); border-radius:14px;
+        box-shadow:var(--shadow); padding:14px 20px; text-align:center; width:min(520px,100%)}
+  .node .k{font-size:11px; font-weight:700; letter-spacing:.12em; text-transform:uppercase; color:var(--faint)}
+  .node .t{font-size:16px; font-weight:700; margin-top:2px}
+  .node .d{font-size:13px; color:var(--muted); margin-top:4px}
+  .drop{width:2px;height:26px;background:var(--line)}
+  .splitline{font-size:12px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--faint);margin:4px 0 2px}
+
+  .heads{display:grid; grid-template-columns:1fr 96px 1fr; gap:0; margin-top:8px}
+  .lane-head{display:flex; align-items:center; gap:10px; padding:10px 18px; font-weight:800; font-size:15px}
+  .lane-head .pp{font-size:11px;font-weight:700;color:var(--faint);letter-spacing:.06em}
+  .lane-head.email{color:var(--email)} .lane-head.sms{color:var(--sms); justify-content:flex-end; text-align:right}
+  .lane-head .badge{width:26px;height:26px;border-radius:8px;display:grid;place-items:center;color:#fff;font-size:13px}
+  .lane-head.email .badge{background:var(--email)} .lane-head.sms .badge{background:var(--sms)}
+
+  .split{display:grid; grid-template-columns:1fr 96px 1fr; gap:0; align-items:stretch}
+  .lane{display:flex; flex-direction:column; gap:30px; padding:14px 18px 0}
+  .spine{position:relative}
+  .spine .rail{position:absolute; left:50%; top:6px; bottom:6px; width:8px; transform:translateX(-50%);
+        background:linear-gradient(var(--data),#f59e0b); border-radius:8px; box-shadow:0 0 0 6px var(--data-soft)}
+  .spine .tick{position:absolute; left:50%; transform:translate(-50%,-50%); width:16px;height:16px;border-radius:50%;
+        background:#fff;border:3px solid var(--data)}
+  .spine .slabel{position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); writing-mode:vertical-rl;
+        font-size:11px; font-weight:800; letter-spacing:.16em; text-transform:uppercase; color:var(--data); white-space:nowrap}
+  .spine .scap{position:absolute;left:50%;transform:translateX(-50%);background:var(--data);color:#fff;font-size:10px;
+        font-weight:700;letter-spacing:.06em;padding:4px 8px;border-radius:7px;text-align:center;width:84px;line-height:1.25}
+  .spine .scap.top{top:-6px} .spine .scap.bot{bottom:-6px}
+
+  .stage{position:relative; background:var(--panel); border:1px solid var(--line); border-left:4px solid var(--line);
+         border-radius:14px; box-shadow:var(--shadow); padding:14px 16px}
+  .lane.email .stage{border-left-color:var(--email)} .lane.sms .stage{border-left-color:var(--sms)}
+  .stage:not(:first-child)::before{content:''; position:absolute; top:-30px; left:50%; width:2px; height:30px; background:var(--line)}
+  .stage:not(:first-child)::after{content:'\25BE'; position:absolute; top:-20px; left:50%; transform:translateX(-50%); color:var(--faint); font-size:13px}
+  .st-k{display:flex;align-items:center;gap:8px;font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--faint)}
+  .st-k .num{width:20px;height:20px;border-radius:50%;display:grid;place-items:center;color:#fff;font-size:11px}
+  .lane.email .st-k .num{background:var(--email)} .lane.sms .st-k .num{background:var(--sms)}
+  .st-t{font-size:15.5px;font-weight:700;margin:5px 0 3px}
+  .st-d{font-size:13px;color:var(--muted)}
+  .ops{display:flex;flex-wrap:wrap;gap:6px;margin-top:11px}
+  body.ops .stage{opacity:.62; transition:opacity .2s}
+  body.ops .stage:hover{opacity:1}
+  body.ops .ops .chip{box-shadow:0 0 0 2px rgba(255,255,255,.9), 0 2px 8px rgba(15,23,42,.12); transform:scale(1.03)}
+
+  .cohorts{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+  .cohorts .co{font-size:11.5px;font-weight:600;color:var(--email);background:var(--email-soft);border:1px solid var(--email-line);
+        border-radius:8px;padding:4px 9px}
+  .cohorts .co.active{background:var(--email);color:#fff}
+
+  .ex{margin-top:11px;border-radius:11px;overflow:hidden;border:1px solid var(--line)}
+  .ex-h{font-size:10.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--faint);
+        background:#f1f5f9;padding:5px 10px;border-bottom:1px solid var(--line)}
+  .email-mock{padding:10px 12px;background:#fff}
+  .email-mock .from{font-size:12px;font-weight:700}
+  .email-mock .subj{font-size:13px;font-weight:700;color:var(--email);margin-top:2px}
+  .email-mock .snip{font-size:12px;color:var(--muted);margin-top:3px}
+  .sms-mock{padding:12px;background:#f8fafc;display:flex;flex-direction:column;gap:7px}
+  .bub{max-width:84%;font-size:12.5px;padding:8px 11px;border-radius:14px;line-height:1.35}
+  .bub.out{align-self:flex-end;background:var(--sms);color:#fff;border-bottom-right-radius:5px}
+  .bub.in{align-self:flex-start;background:#e2e8f0;color:var(--ink);border-bottom-left-radius:5px}
+  .bub .who{display:block;font-size:9.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;opacity:.7;margin-bottom:2px}
+
+  .converge{margin-top:34px;position:relative}
+  .merge{display:flex;justify-content:center;margin-bottom:-2px}
+  .merge .arm{height:26px;width:2px;background:var(--line)}
+  .outcome{background:linear-gradient(135deg,#0f172a,#1e293b);color:#fff;border-radius:18px;padding:22px 24px;box-shadow:var(--shadow)}
+  .outcome .ttl{font-size:17px;font-weight:800;letter-spacing:-.01em}
+  .outcome .sub{font-size:13.5px;color:#cbd5e1;margin-top:6px;max-width:840px}
+  .outcome .row{display:flex;flex-wrap:wrap;gap:18px;margin-top:16px}
+  .outcome .cell{flex:1 1 220px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);border-radius:12px;padding:12px 14px}
+  .outcome .cell .h{font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#93c5fd}
+  .outcome .cell.sms .h{color:#5eead4} .outcome .cell.data .h{color:#fcd34d}
+  .outcome .cell .b{font-size:13px;color:#e2e8f0;margin-top:5px}
+
+  .foot{margin-top:26px;font-size:12px;color:var(--faint);text-align:center}
+
+  @media(max-width:760px){
+    .heads,.split{grid-template-columns:1fr}
+    .spine{display:none}
+    .lane{padding:14px 0 0}
+    .lane-head.sms{justify-content:flex-start;text-align:left;margin-top:26px}
+    h1{font-size:24px}
+    .toggle{margin-left:0}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="top">
+    <div class="eyebrow">Lifecycle vision &middot; email + SMS</div>
+    <h1>One customer, two channels &mdash; a fully personalized lifecycle run by a lean, AI-assisted team</h1>
+    <p class="lede">How a single visitor flows through email and SMS: cohort-aware from the first touch, personalized at scale by AI, and operated end-to-end by a lean, AI-assisted team &mdash; across both Thesis and Stasis.</p>
+    <p class="note">Illustrative &mdash; example cohorts and message copy shown to make the flow tangible.</p>
+  </header>
+
+  <div class="bar">
+    <span class="label">Who runs it</span>
+    <div class="legend">
+      <span class="chip op-os"><span class="dot"></span>OuterSignal &middot; identity + cohort</span>
+      <span class="chip op-claude"><span class="dot"></span>Claude &middot; builds &amp; launches</span>
+      <span class="chip op-theo"><span class="dot"></span>AI &middot; QA + reporting</span>
+      <span class="chip op-plus"><span class="dot"></span>Postscript Plus &middot; managed SMS</span>
+      <span class="chip op-ai"><span class="dot"></span>Postscript AI &middot; Shopper / Infinity</span>
+    </div>
+    <div class="toggle" id="opsToggle" role="button" tabindex="0" aria-pressed="false">
+      <span class="sw"></span><span>Highlight operations layer</span>
+    </div>
+  </div>
+
+  <div class="shared">
+    <div class="node">
+      <div class="k">Step 1</div>
+      <div class="t">Visitor lands on site</div>
+      <div class="d">From paid, organic, or referral &mdash; Thesis or Stasis.</div>
+    </div>
+    <div class="drop"></div>
+    <div class="node">
+      <div class="k">Step 2 &middot; consent</div>
+      <div class="t">Opts in to email <span style="color:var(--email)">+</span> SMS</div>
+      <div class="d">OuterSignal resolves identity and enriches the profile the moment they subscribe.</div>
+      <div class="ops" style="justify-content:center">
+        <span class="chip op-os"><span class="dot"></span>OuterSignal</span>
+      </div>
+    </div>
+    <div class="drop"></div>
+    <div class="splitline">&#9662; the journey splits across both channels &#9662;</div>
+  </div>
+
+  <div class="heads">
+    <div class="lane-head email"><span class="badge">&#9993;</span><span>EMAIL</span><span class="pp">&middot; Klaviyo</span></div>
+    <div></div>
+    <div class="lane-head sms"><span class="pp">Postscript &middot;</span><span>SMS</span><span class="badge">&#10033;</span></div>
+  </div>
+
+  <div class="split">
+
+    <div class="lane email">
+
+      <div class="stage">
+        <div class="st-k"><span class="num">1</span>Cohort sort</div>
+        <div class="st-t">Sorted into 1 of 6 OuterSignal cohorts</div>
+        <div class="st-d">Enriched identity assigns the subscriber to a cohort that shapes everything downstream.</div>
+        <div class="cohorts">
+          <span class="co active">Focus-seeker</span><span class="co">Athlete / performance</span>
+          <span class="co">Sleep &amp; recovery</span><span class="co">Mood &amp; calm</span>
+          <span class="co">Value / deal-driven</span><span class="co">Premium loyalist</span>
+        </div>
+        <div class="ops"><span class="chip op-os"><span class="dot"></span>OuterSignal &middot; auto</span></div>
+      </div>
+
+      <div class="stage">
+        <div class="st-k"><span class="num">2</span>Welcome flow + campaigns</div>
+        <div class="st-t">Cohort-tailored welcome series begins</div>
+        <div class="st-d">First sends speak to the cohort&rsquo;s need-state, not a generic blast.</div>
+        <div class="ex">
+          <div class="ex-h">Example &middot; Welcome email &mdash; &ldquo;Focus-seeker&rdquo; cohort</div>
+          <div class="email-mock">
+            <div class="from">Thesis</div>
+            <div class="subj">Let&rsquo;s dial in your focus &mdash; start here</div>
+            <div class="snip">You told us focus is the goal. Here&rsquo;s the 3-step way to find your formula, plus what to expect in week one&hellip;</div>
+          </div>
+        </div>
+        <div class="ops"><span class="chip op-claude"><span class="dot"></span>Claude &middot; builds</span><span class="chip op-theo"><span class="dot"></span>AI &middot; QA</span></div>
+      </div>
+
+      <div class="stage">
+        <div class="st-k"><span class="num">3</span>Personalization at scale</div>
+        <div class="st-t">AI builds &amp; launches campaigns + creative per cohort</div>
+        <div class="st-d">Cohort and 1st-party signals drive tailored copy, offers, and creative &mdash; generated and shipped at a volume a single person couldn&rsquo;t hand-produce.</div>
+        <div class="ops"><span class="chip op-claude"><span class="dot"></span>Claude &middot; builds + launches</span><span class="chip op-theo"><span class="dot"></span>AI &middot; QA</span><span class="chip op-os"><span class="dot"></span>OuterSignal + 1P</span></div>
+      </div>
+
+      <div class="stage">
+        <div class="st-k"><span class="num">4</span>Purchase</div>
+        <div class="st-t">Converts to first order</div>
+        <div class="st-d">Cohort-matched offer + the right proof at the right moment.</div>
+      </div>
+
+      <div class="stage">
+        <div class="st-k"><span class="num">5</span>Onboarding</div>
+        <div class="st-t">Product onboarding series</div>
+        <div class="st-d">How to take it, what to expect, when results show &mdash; tuned to the cohort to protect early retention.</div>
+        <div class="ops"><span class="chip op-claude"><span class="dot"></span>Claude &middot; builds</span><span class="chip op-theo"><span class="dot"></span>AI &middot; QA</span></div>
+      </div>
+
+      <div class="stage">
+        <div class="st-k"><span class="num">6</span>Lifecycle nurture / churn mitigation</div>
+        <div class="st-t">Replenish &middot; cross-sell &middot; winback &middot; cancel-save</div>
+        <div class="st-d">Segment-based personalization continues &mdash; the message adapts as 1st-party behavior accrues.</div>
+        <div class="ops"><span class="chip op-claude"><span class="dot"></span>Claude &middot; builds</span><span class="chip op-theo"><span class="dot"></span>AI &middot; QA</span><span class="chip op-os"><span class="dot"></span>OuterSignal + 1P</span></div>
+      </div>
+
+    </div>
+
+    <div class="spine">
+      <div class="rail"></div>
+      <div class="scap top">Shared signal</div>
+      <div class="tick" style="top:18%"></div>
+      <div class="tick" style="top:42%"></div>
+      <div class="tick" style="top:66%"></div>
+      <div class="tick" style="top:88%"></div>
+      <div class="slabel">OuterSignal identity + 1st-party data &rarr; continuous personalization</div>
+      <div class="scap bot">Both lanes</div>
+    </div>
+
+    <div class="lane sms">
+
+      <div class="stage">
+        <div class="st-k"><span class="num">1</span>Enters SMS program</div>
+        <div class="st-t">A mix of campaigns + flows, personalized by Postscript AI</div>
+        <div class="st-d">From the first message, targeting and timing are shaped by the same cohort + 1st-party signal feeding email.</div>
+        <div class="ops"><span class="chip op-plus"><span class="dot"></span>Postscript Plus</span><span class="chip op-ai"><span class="dot"></span>Postscript AI</span></div>
+      </div>
+
+      <div class="stage">
+        <div class="st-k"><span class="num">2</span>Traditional sends</div>
+        <div class="st-t">Welcome, shipping, replenishment &mdash; continuously optimized</div>
+        <div class="st-d">Infinity testing learns the best copy and timing per segment in the background.</div>
+        <div class="ex">
+          <div class="ex-h">Example &middot; automated SMS</div>
+          <div class="sms-mock">
+            <div class="bub out"><span class="who">Stasis</span>Hey Sam &mdash; your stack ships today &#127919; Reply STACK for 15% off your next refill.</div>
+          </div>
+        </div>
+        <div class="ops"><span class="chip op-plus"><span class="dot"></span>Postscript Plus</span><span class="chip op-ai"><span class="dot"></span>AI &middot; Infinity</span></div>
+      </div>
+
+      <div class="stage">
+        <div class="st-k"><span class="num">3</span>Conversational &mdash; Shopper</div>
+        <div class="st-t">Two-way AI conversations: questions, recs, cart recovery</div>
+        <div class="st-d">An autonomous agent answers in real time and moves people to purchase &mdash; the capability legacy SMS tools can&rsquo;t match.</div>
+        <div class="ex">
+          <div class="ex-h">Example &middot; Shopper conversation</div>
+          <div class="sms-mock">
+            <div class="bub in"><span class="who">Customer</span>will this interfere with my Adderall?</div>
+            <div class="bub out"><span class="who">Shopper &middot; AI</span>Great question &mdash; it&rsquo;s designed to be stimulant-friendly and complement it, no overlap on actives. Want the ingredient breakdown, or should I set you up with the starter pack?</div>
+          </div>
+        </div>
+        <div class="ops"><span class="chip op-ai"><span class="dot"></span>Postscript AI &middot; Shopper</span></div>
+      </div>
+
+      <div class="stage">
+        <div class="st-k"><span class="num">4</span>Continuous personalization</div>
+        <div class="st-t">OuterSignal + 1st-party data keep tuning every touch</div>
+        <div class="st-d">Sends and conversations stay segment-aware through purchase, onboarding, replenishment, and winback &mdash; in concert with email.</div>
+        <div class="ops"><span class="chip op-plus"><span class="dot"></span>Postscript Plus</span><span class="chip op-ai"><span class="dot"></span>Postscript AI</span><span class="chip op-os"><span class="dot"></span>OuterSignal + 1P</span></div>
+      </div>
+
+    </div>
+
+  </div>
+
+  <div class="converge">
+    <div class="merge"><span class="arm"></span></div>
+    <div class="outcome">
+      <div class="ttl">Both channels operate in concert &mdash; every send and conversation shaped by cohort + 1st-party signal.</div>
+      <div class="sub">The result is an agency-grade, fully personalized two-channel lifecycle for both brands, run by a lean, AI-assisted team: AI does the production, people steer and QA, and the SMS platform&rsquo;s own AI carries the conversational load.</div>
+      <div class="row">
+        <div class="cell"><div class="h">Email &middot; who runs it</div><div class="b">Claude builds and launches cohort-personalized flows and campaigns at scale; an AI QA layer checks and reports. Klaviyo is the ESP.</div></div>
+        <div class="cell sms"><div class="h">SMS &middot; who runs it</div><div class="b">Postscript Plus manages the launch; Postscript AI optimizes sends (Infinity) and runs conversations (Shopper) autonomously.</div></div>
+        <div class="cell data"><div class="h">The connective tissue</div><div class="b">OuterSignal identity + 1st-party data feed both lanes continuously &mdash; one signal layer, personalization everywhere.</div></div>
+      </div>
+    </div>
+  </div>
+
+  <p class="foot">Illustrative lifecycle demo &middot; Thesis + Stasis &middot; Cohorts and message copy are examples.</p>
+
+</div>
+
+<script>
+  (function(){
+    var t=document.getElementById('opsToggle');
+    function flip(){var on=document.body.classList.toggle('ops');t.setAttribute('aria-pressed',on?'true':'false');}
+    t.addEventListener('click',flip);
+    t.addEventListener('keydown',function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();flip();}});
+  })();
+</script>
+</body>
+</html>
